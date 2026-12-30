@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đồng bộ QR Code Real-time (PC & Mobile)</title>
+    <!-- Thư viện quét QR -->
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background-color: #f0f2f5;
+            color: #1c1e21;
+            padding: 16px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 600px;
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+        }
+        h1 {
+            font-size: 1.4rem;
+            text-align: center;
+            margin-bottom: 16px;
+            color: #1a73e8;
+        }
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            padding: 8px 12px;
+            background: #e8f0fe;
+            color: #1967d2;
+            border-radius: 8px;
+            margin-bottom: 16px;
+        }
+        .status-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #34a853;
+            margin-right: 6px;
+        }
+        .status-dot.offline {
+            background-color: #ea4335;
+        }
+        .section {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+        }
+        textarea {
+            width: 100%;
+            height: 120px;
+            padding: 12px;
+            border: 2px solid #dadce0;
+            border-radius: 8px;
+            font-size: 1rem;
+            resize: vertical;
+            outline: none;
+            transition: border-color 0.2s, background-color 0.3s;
+        }
+        textarea:focus {
+            border-color: #1a73e8;
+        }
+        .flash-update {
+            background-color: #d2f8d2 !important;
+            border-color: #34a853 !important;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+            flex-wrap: wrap;
+        }
+        button {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px 16px;
+            border: none;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.1s;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+        .btn-primary {
+            background-color: #1a73e8;
+            color: white;
+        }
+        .btn-success {
+            background-color: #34a853;
+            color: white;
+        }
+        .btn-danger {
+            background-color: #ea4335;
+            color: white;
+        }
+        .btn-secondary {
+            background-color: #e4e6eb;
+            color: #050505;
+        }
+        #reader {
+            width: 100%;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-top: 12px;
+            border: 1px solid #dadce0;
+            display: none;
+        }
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #323232;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 24px;
+            font-size: 0.9rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+            z-index: 1000;
+        }
+        .toast.show {
+            opacity: 1;
+        }
+        .history-list {
+            max-height: 180px;
+            overflow-y: auto;
+            border: 1px solid #dadce0;
+            border-radius: 8px;
+            padding: 8px;
+            background: #f8f9fa;
+        }
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            border-bottom: 1px solid #e0e0e0;
+            font-size: 0.85rem;
+            gap: 8px;
+        }
+        .history-item:last-child {
+            border-bottom: none;
+        }
+        .history-text {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            flex: 1;
+        }
+        .history-copy {
+            padding: 4px 10px;
+            font-size: 0.75rem;
+            min-width: auto;
+            flex: none;
+        }
+        .meta-time {
+            font-size: 0.75rem;
+            color: #5f6368;
+            margin-top: 4px;
+            text-align: right;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Đồng bộ QR Code Real-time</h1>
+
+    <div class="status-bar">
+        <div><span id="statusDot" class="status-dot offline"></span><span id="statusText">Đang kết nối...</span></div>
+        <div id="deviceLabel">PC / Mobile</div>
+    </div>
+
+    <!-- Khu vực hiển thị Text & Copy (Dùng chính trên PC) -->
+    <div class="section">
+        <label for="qrOutput">Nội dung QR mới nhất (tự động cập nhật):</label>
+        <textarea id="qrOutput" placeholder="Chưa có dữ liệu. Hãy quét QR trên điện thoại hoặc nhập tay tại đây..."></textarea>
+        <div class="meta-time" id="lastUpdated">Chưa cập nhật</div>
+        <div class="btn-group">
+            <button class="btn-primary" id="btnCopy">📋 Copy nội dung</button>
+            <button class="btn-secondary" id="btnSendManual">📤 Gửi nội dung này</button>
+            <button class="btn-danger" id="btnClear">🗑️ Xóa trắng</button>
+        </div>
+    </div>
+
+    <!-- Khu vực quét QR (Dùng chính trên Điện thoại) -->
+    <div class="section">
+        <label>Quét mã QR (Camera):</label>
+        <div class="btn-group">
+            <button class="btn-success" id="btnStartScan">📷 Bật Camera quét QR</button>
+            <button class="btn-danger" id="btnStopScan" style="display: none;">⏹️ Dừng Camera</button>
+        </div>
+        <div id="reader"></div>
+    </div>
+
+    <!-- Lịch sử quét gần đây -->
+    <div class="section">
+        <label>Lịch sử 20 mã gần nhất:</label>
+        <div class="history-list" id="historyList">
+            <div style="color: #777; font-size: 0.85rem; text-align: center; padding: 10px;">Trống</div>
+        </div>
+    </div>
+</div>
+
+<div id="toast" class="toast">Thông báo</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, onValue, push, query, limitToLast } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // Cấu hình Firebase từ ảnh của bạn
+    const firebaseConfig = {
+        apiKey: "AIzaSyC36kf5_uFwqldOEqX4rJtEK9m9OSImv68",
+        authDomain: "hsaasd.firebaseapp.com",
+        databaseURL: "https://hsaasd-default-rtdb.firebaseio.com",
+        projectId: "hsaasd",
+        storageBucket: "hsaasd.firebasestorage.app",
+        messagingSenderId: "552747535580",
+        appId: "1:552747535580:web:06837ca348312394be3819",
+        measurementId: "G-TMSBB2L3BB"
+    };
+
+    // Khởi tạo Firebase
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const currentRef = ref(db, "qr_sync/current");
+    const historyRef = ref(db, "qr_sync/history");
+    const connectedRef = ref(db, ".info/connected");
+
+    // DOM Elements
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const qrOutput = document.getElementById("qrOutput");
+    const lastUpdated = document.getElementById("lastUpdated");
+    const btnCopy = document.getElementById("btnCopy");
+    const btnSendManual = document.getElementById("btnSendManual");
+    const btnClear = document.getElementById("btnClear");
+    const btnStartScan = document.getElementById("btnStartScan");
+    const btnStopScan = document.getElementById("btnStopScan");
+    const readerDiv = document.getElementById("reader");
+    const historyList = document.getElementById("historyList");
+    const toast = document.getElementById("toast");
+
+    let html5QrCode = null;
+    let isFirstLoad = true;
+    let lastScanText = "";
+    let lastScanTime = 0;
+
+    // Hiển thị thông báo nhanh (Toast)
+    function showToast(msg) {
+        toast.textContent = msg;
+        toast.classList.add("show");
+        setTimeout(() => toast.classList.remove("show"), 2500);
+    }
+
+    // Kiểm tra trạng thái kết nối Firebase
+    onValue(connectedRef, (snap) => {
+        if (snap.val() === true) {
+            statusDot.classList.remove("offline");
+            statusText.textContent = "Đã kết nối Real-time";
+        } else {
+            statusDot.classList.add("offline");
+            statusText.textContent = "Mất kết nối...";
+        }
+    });
+
+    // Lắng nghe dữ liệu mới nhất (Tự động cập nhật không cần F5)
+    onValue(currentRef, (snapshot) => {
+        const data = snapshot.val();
+        if (data && data.text !== undefined) {
+            qrOutput.value = data.text;
+            if (data.timestamp) {
+                const date = new Date(data.timestamp);
+                lastUpdated.textContent = "Cập nhật lúc: " + date.toLocaleTimeString("vi-VN") + " - " + date.toLocaleDateString("vi-VN");
+            }
+            if (!isFirstLoad && data.text !== "") {
+                // Hiệu ứng nháy xanh báo hiệu có dữ liệu mới
+                qrOutput.classList.add("flash-update");
+                setTimeout(() => qrOutput.classList.remove("flash-update"), 800);
+                showToast("Đã nhận nội dung mới!");
+            }
+        }
+        isFirstLoad = false;
+    });
+
+    // Lắng nghe lịch sử 20 mã gần nhất
+    onValue(query(historyRef, limitToLast(20)), (snapshot) => {
+        const data = snapshot.val();
+        historyList.innerHTML = "";
+        if (!data) {
+            historyList.innerHTML = '<div style="color: #777; font-size: 0.85rem; text-align: center; padding: 10px;">Trống</div>';
+            return;
+        }
+        const items = Object.values(data).reverse();
+        items.forEach((item) => {
+            const div = document.createElement("div");
+            div.className = "history-item";
+            
+            const span = document.createElement("span");
+            span.className = "history-text";
+            span.textContent = item.text;
+            span.title = item.text;
+
+            const copyBtn = document.createElement("button");
+            copyBtn.className = "btn-secondary history-copy";
+            copyBtn.textContent = "Copy";
+            copyBtn.onclick = () => copyToClipboard(item.text);
+
+            div.appendChild(span);
+            div.appendChild(copyBtn);
+            historyList.appendChild(div);
+        });
+    });
+
+    // Hàm gửi dữ liệu lên Firebase
+    function sendTextToFirebase(text, saveToHistory = true) {
+        const now = Date.now();
+        set(currentRef, {
+            text: text,
+            timestamp: now
+        }).then(() => {
+            if (saveToHistory && text.trim() !== "") {
+                push(historyRef, {
+                    text: text,
+                    timestamp: now
+                });
+            }
+            showToast("Đã gửi lên hệ thống!");
+        }).catch((err) => {
+            alert("Lỗi khi gửi dữ liệu: " + err.message);
+        });
+    }
+
+    // Hàm Copy vào Clipboard
+    async function copyToClipboard(text) {
+        if (!text) {
+            showToast("Không có nội dung để copy!");
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(text);
+            showToast("✅ Đã copy vào bộ nhớ tạm!");
+        } catch (err) {
+            // Fallback cho trình duyệt cũ hoặc HTTP
+            qrOutput.select();
+            document.execCommand("copy");
+            showToast("✅ Đã copy vào bộ nhớ tạm!");
+        }
+    }
+
+    // Gán sự kiện các nút
+    btnCopy.onclick = () => copyToClipboard(qrOutput.value);
+    btnSendManual.onclick = () => sendTextToFirebase(qrOutput.value, true);
+    btnClear.onclick = () => sendTextToFirebase("", false);
+
+    // Xử lý bật/tắt Camera quét QR
+    btnStartScan.onclick = () => {
+        readerDiv.style.display = "block";
+        btnStartScan.style.display = "none";
+        btnStopScan.style.display = "inline-block";
+
+        html5QrCode = new Html5Qrcode("reader");
+        const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+
+        html5QrCode.start(
+            { facingMode: "environment" }, // Ưu tiên camera sau trên điện thoại
+            config,
+            (decodedText) => {
+                const now = Date.now();
+                // Chống quét trùng lặp liên tiếp trong vòng 2 giây
+                if (decodedText === lastScanText && now - lastScanTime < 2000) {
+                    return;
+                }
+                lastScanText = decodedText;
+                lastScanTime = now;
+
+                // Rung nhẹ trên điện thoại khi quét thành công
+                if (navigator.vibrate) navigator.vibrate(100);
+
+                // Gửi lên Firebase ngay lập tức
+                sendTextToFirebase(decodedText, true);
+            },
+            (errorMessage) => {
+                // Bỏ qua lỗi khi chưa đưa mã QR vào khung
+            }
+        ).catch((err) => {
+            alert("Không thể mở camera. Vui lòng cấp quyền camera hoặc chạy trang trên giao thức HTTPS.\nChi tiết: " + err);
+            stopScanner();
+        });
+    };
+
+    function stopScanner() {
+        if (html5QrCode) {
+            html5QrCode.stop().then(() => {
+                html5QrCode.clear();
+                html5QrCode = null;
+            }).catch(() => {});
+        }
+        readerDiv.style.display = "none";
+        btnStartScan.style.display = "inline-block";
+        btnStopScan.style.display = "none";
+    }
+
+    btnStopScan.onclick = stopScanner;
+</script>
+
+</body>
+</html>
